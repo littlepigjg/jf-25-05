@@ -17,6 +17,7 @@ let historyOffset = 0;
 let historyHasMore = false;
 let historyTotal = 0;
 let currentFiles = [];
+let activeMonitors = [];
 
 document.addEventListener('DOMContentLoaded', () => {
   initCharts();
@@ -24,6 +25,7 @@ document.addEventListener('DOMContentLoaded', () => {
   ipcRenderer.send('get-thresholds');
   ipcRenderer.send('get-logging-status');
   ipcRenderer.send('get-alert-history');
+  ipcRenderer.send('get-active-monitors');
   setDefaultDates();
 });
 
@@ -247,6 +249,36 @@ function bindEvents() {
   document.getElementById('btnRefreshFiles').addEventListener('click', refreshFiles);
   document.getElementById('btnCleanOld').addEventListener('click', openCleanModal);
 
+  document.getElementById('btnNewMonitor').addEventListener('click', openMonitorModal);
+  document.getElementById('btnCloseMonitor').addEventListener('click', closeMonitorModal);
+  document.getElementById('btnCancelMonitor').addEventListener('click', closeMonitorModal);
+  document.getElementById('btnConfirmMonitor').addEventListener('click', confirmCreateMonitor);
+
+  document.getElementById('btnNewMonitorTab').addEventListener('click', openMonitorModal);
+  document.getElementById('btnCloseAllMonitors').addEventListener('click', () => {
+    ipcRenderer.send('close-all-monitors');
+  });
+
+  document.querySelectorAll('.preset-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      applyPreset(btn.dataset.preset);
+    });
+  });
+
+  document.getElementById('monitorInterval').addEventListener('input', (e) => {
+    document.getElementById('monitorIntervalValue').textContent = e.target.value + '秒';
+    updateMonitorPreview();
+  });
+
+  document.getElementById('monitorDataPoints').addEventListener('input', (e) => {
+    document.getElementById('monitorDataPointsValue').textContent = e.target.value;
+    updateMonitorPreview();
+  });
+
+  document.getElementById('monitorStrategy').addEventListener('change', () => {
+    updateMonitorPreview();
+  });
+
   document.getElementById('exportRange').addEventListener('change', (e) => {
     const isCustom = e.target.value === 'custom';
     document.getElementById('customRangeContainer').style.display = isCustom ? 'flex' : 'none';
@@ -297,6 +329,9 @@ function switchTab(tab) {
 
   if (tab === 'files') {
     refreshFiles();
+  }
+  if (tab === 'monitors') {
+    ipcRenderer.send('get-active-monitors');
   }
 }
 
@@ -868,4 +903,134 @@ function escapeHtml(text) {
   const div = document.createElement('div');
   div.textContent = text;
   return div.innerHTML;
+}
+
+ipcRenderer.on('open-monitor-config', () => {
+  openMonitorModal();
+});
+
+ipcRenderer.on('monitor-window-created', (event, result) => {
+  showToast('success', `监控窗口 #${result.windowId} 已创建`);
+  closeMonitorModal();
+  ipcRenderer.send('get-active-monitors');
+});
+
+ipcRenderer.on('active-monitors', (event, monitors) => {
+  activeMonitors = monitors;
+  renderMonitorsGrid(monitors);
+});
+
+ipcRenderer.on('monitors-changed', (event, monitors) => {
+  activeMonitors = monitors;
+  renderMonitorsGrid(monitors);
+});
+
+function openMonitorModal() {
+  updateMonitorPreview();
+  document.getElementById('monitorModal').classList.add('active');
+}
+
+function closeMonitorModal() {
+  document.getElementById('monitorModal').classList.remove('active');
+}
+
+function applyPreset(preset) {
+  const presets = {
+    diagnostic: { interval: 1, dataPoints: 30, strategy: 'diagnostic' },
+    trend: { interval: 10, dataPoints: 120, strategy: 'trend' },
+    standard: { interval: 2, dataPoints: 60, strategy: 'standard' },
+    custom: { interval: 5, dataPoints: 80, strategy: 'standard' }
+  };
+
+  const p = presets[preset];
+  if (!p) return;
+
+  document.getElementById('monitorInterval').value = p.interval;
+  document.getElementById('monitorIntervalValue').textContent = p.interval + '秒';
+  document.getElementById('monitorDataPoints').value = p.dataPoints;
+  document.getElementById('monitorDataPointsValue').textContent = p.dataPoints;
+  document.getElementById('monitorStrategy').value = p.strategy;
+
+  document.querySelectorAll('.preset-btn').forEach(btn => {
+    btn.classList.toggle('btn-primary', btn.dataset.preset === preset);
+    btn.classList.toggle('btn-outline', btn.dataset.preset !== preset);
+  });
+
+  updateMonitorPreview();
+}
+
+function updateMonitorPreview() {
+  const interval = document.getElementById('monitorInterval').value;
+  const points = document.getElementById('monitorDataPoints').value;
+  const strategy = document.getElementById('monitorStrategy').value;
+
+  const strategyNames = {
+    diagnostic: '诊断',
+    trend: '趋势',
+    standard: '标准'
+  };
+
+  document.getElementById('previewInterval').textContent = interval + 's';
+  document.getElementById('previewPoints').textContent = points;
+  document.getElementById('previewStrategy').textContent = strategyNames[strategy] || strategy;
+}
+
+function confirmCreateMonitor() {
+  const title = document.getElementById('monitorTitle').value.trim();
+  const intervalSec = parseInt(document.getElementById('monitorInterval').value);
+  const displayStrategy = document.getElementById('monitorStrategy').value;
+
+  const config = {
+    interval: intervalSec * 1000,
+    displayStrategy,
+    title
+  };
+
+  ipcRenderer.send('create-monitor-window', config);
+}
+
+function renderMonitorsGrid(monitors) {
+  const grid = document.getElementById('monitorsGrid');
+  const summary = document.getElementById('monitorsSummary');
+
+  if (monitors.length === 0) {
+    grid.innerHTML = '<div class="empty-state">暂无活跃监控窗口，点击上方按钮新建</div>';
+    summary.innerHTML = '';
+    return;
+  }
+
+  summary.innerHTML = `
+    <span>活跃窗口: <strong>${monitors.length}</strong></span>
+  `;
+
+  const strategyNames = {
+    diagnostic: '⚡ 诊断模式',
+    trend: '📈 趋势模式',
+    standard: '📊 标准模式'
+  };
+
+  grid.innerHTML = monitors.map(m => {
+    const sec = (m.interval / 1000).toFixed(m.interval % 1000 === 0 ? 0 : 1);
+    return `
+      <div class="monitor-card">
+        <div class="monitor-card-header">
+          <span class="monitor-card-badge">#${m.number}</span>
+          <span class="monitor-card-title">${escapeHtml(m.title)}</span>
+        </div>
+        <div class="monitor-card-body">
+          <div class="monitor-card-stat">
+            <span class="monitor-card-label">采样间隔</span>
+            <span class="monitor-card-value">${sec}s</span>
+          </div>
+          <div class="monitor-card-stat">
+            <span class="monitor-card-label">展示策略</span>
+            <span class="monitor-card-value">${strategyNames[m.displayStrategy] || m.displayStrategy}</span>
+          </div>
+        </div>
+        <div class="monitor-card-actions">
+          <button class="btn btn-outline btn-sm" onclick="ipcRenderer.send('close-monitor-window', ${m.id})">关闭窗口</button>
+        </div>
+      </div>
+    `;
+  }).join('');
 }

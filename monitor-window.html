@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>监控窗口</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <div class="monitor-app">
+    <header class="monitor-header">
+      <div class="monitor-title-area">
+        <span class="monitor-badge" id="monitorBadge">#1</span>
+        <h2 id="monitorTitle">监控窗口</h2>
+        <span class="monitor-interval-badge" id="intervalBadge">2s</span>
+        <span class="monitor-strategy-badge" id="strategyBadge">标准模式</span>
+      </div>
+      <div class="monitor-actions">
+        <button class="btn btn-outline btn-sm" id="btnToggleSettings">⚙️ 设置</button>
+        <button class="btn btn-outline btn-sm" id="btnPause">⏸ 暂停</button>
+        <span class="data-counter" id="dataCounter">0 点</span>
+      </div>
+    </header>
+
+    <div class="monitor-settings-panel" id="settingsPanel" style="display: none;">
+      <div class="settings-panel-inner">
+        <div class="setting-item">
+          <label>采样间隔 (秒)</label>
+          <input type="range" id="mInterval" min="1" max="30" step="1" value="2">
+          <span class="threshold-value" id="mIntervalValue">2秒</span>
+        </div>
+        <div class="setting-item">
+          <label>数据点数量</label>
+          <input type="range" id="mDataPoints" min="20" max="300" step="10" value="60">
+          <span class="threshold-value" id="mDataPointsValue">60</span>
+        </div>
+        <div class="setting-item">
+          <label>展示策略</label>
+          <select id="mStrategy">
+            <option value="diagnostic">诊断模式 - 每核心CPU + 详细进程</option>
+            <option value="trend">趋势模式 - 聚合数据 + 长时趋势</option>
+            <option value="standard" selected>标准模式 - 均衡显示</option>
+          </select>
+        </div>
+        <div class="setting-item">
+          <label>图表动画</label>
+          <select id="mAnimation">
+            <option value="none">无动画 (低延迟)</option>
+            <option value="short" selected>短动画</option>
+            <option value="long">长动画</option>
+          </select>
+        </div>
+        <div class="settings-panel-actions">
+          <button class="btn btn-primary btn-sm" id="btnApplySettings">应用</button>
+        </div>
+      </div>
+    </div>
+
+    <main class="monitor-body">
+      <section class="stats-cards stats-cards-monitor">
+        <div class="stat-card cpu-card">
+          <div class="stat-icon">💻</div>
+          <div class="stat-info">
+            <h3>CPU</h3>
+            <div class="stat-value"><span id="cpuValue">0</span>%</div>
+            <div class="stat-detail" id="cpuDetail">0 核心</div>
+          </div>
+          <div class="stat-bar">
+            <div class="stat-bar-fill" id="cpuBar"></div>
+          </div>
+        </div>
+        <div class="stat-card memory-card">
+          <div class="stat-icon">🧠</div>
+          <div class="stat-info">
+            <h3>内存</h3>
+            <div class="stat-value"><span id="memoryValue">0</span>%</div>
+            <div class="stat-detail">
+              <span id="memoryUsed">0</span> / <span id="memoryTotal">0</span>
+            </div>
+          </div>
+          <div class="stat-bar">
+            <div class="stat-bar-fill" id="memoryBar"></div>
+          </div>
+        </div>
+        <div class="stat-card disk-card">
+          <div class="stat-icon">💾</div>
+          <div class="stat-info">
+            <h3>磁盘</h3>
+            <div class="stat-value"><span id="diskValue">0</span>%</div>
+            <div class="stat-detail">
+              <span id="diskUsed">0</span> / <span id="diskTotal">0</span>
+            </div>
+          </div>
+          <div class="stat-bar">
+            <div class="stat-bar-fill" id="diskBar"></div>
+          </div>
+        </div>
+        <div class="stat-card network-card">
+          <div class="stat-icon">🌐</div>
+          <div class="stat-info">
+            <h3>网络</h3>
+            <div class="stat-value network-value">
+              <span class="network-item">⬆ <span id="networkUp">0</span> MB/s</span>
+            </div>
+            <div class="stat-value network-value">
+              <span class="network-item">⬇ <span id="networkDown">0</span> MB/s</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="charts-section charts-section-monitor" id="chartsSection">
+        <div class="chart-card">
+          <div class="chart-header">
+            <h3>CPU & 内存</h3>
+          </div>
+          <div class="chart-container chart-container-monitor">
+            <canvas id="cpuMemoryChart"></canvas>
+          </div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-header">
+            <h3>网络流量</h3>
+          </div>
+          <div class="chart-container chart-container-monitor">
+            <canvas id="networkChart"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <section class="cores-section" id="coresSection" style="display: none;">
+        <div class="chart-card">
+          <div class="chart-header">
+            <h3>每核心 CPU 负载</h3>
+          </div>
+          <div class="cores-grid" id="coresGrid"></div>
+        </div>
+      </section>
+
+      <section class="monitor-bottom">
+        <div class="processes-panel processes-panel-monitor">
+          <div class="panel-header">
+            <h3>🔥 Top 进程</h3>
+            <div class="sort-tabs">
+              <button class="sort-tab active" data-sort="cpu">按 CPU</button>
+              <button class="sort-tab" data-sort="mem">按内存</button>
+            </div>
+          </div>
+          <div class="process-list" id="processList">
+            <div class="loading">等待数据...</div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="monitor-renderer.js"></script>
+</body>
+</html>

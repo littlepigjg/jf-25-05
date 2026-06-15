@@ -18,6 +18,7 @@
         <button class="tab-btn active" data-tab="realtime">实时监控</button>
         <button class="tab-btn" data-tab="history">历史记录</button>
         <button class="tab-btn" data-tab="files">日志文件</button>
+        <button class="tab-btn" data-tab="monitors">🪟 监控窗口</button>
       </nav>
       <div class="top-actions">
         <div class="status-indicator" id="loggingIndicator">
@@ -27,6 +28,7 @@
         <button id="btnStartLog" class="btn btn-primary">开始记录</button>
         <button id="btnStopLog" class="btn btn-secondary" disabled>停止记录</button>
         <button id="btnExport" class="btn btn-outline">导出报告</button>
+        <button id="btnNewMonitor" class="btn btn-accent">🪟 新建监控</button>
         <button id="btnSettings" class="btn btn-icon">⚙️</button>
       </div>
     </header>
@@ -205,6 +207,22 @@
           </div>
         </div>
       </div>
+
+      <div class="tab-content" id="tab-monitors">
+        <div class="monitors-panel">
+          <div class="panel-header">
+            <h3>🪟 活跃监控窗口</h3>
+            <div class="file-actions">
+              <button class="btn btn-accent btn-sm" id="btnNewMonitorTab">新建监控窗口</button>
+              <button class="btn btn-outline btn-sm" id="btnCloseAllMonitors">关闭全部</button>
+            </div>
+          </div>
+          <div class="monitors-summary" id="monitorsSummary"></div>
+          <div class="monitors-grid" id="monitorsGrid">
+            <div class="empty-state">暂无活跃监控窗口，点击上方按钮新建</div>
+          </div>
+        </div>
+      </div>
     </main>
 
     <div class="modal-overlay" id="settingsModal">
@@ -303,6 +321,63 @@
         <div class="modal-footer">
           <button class="btn btn-secondary" id="btnCancelExport">取消</button>
           <button class="btn btn-primary" id="btnConfirmExport">导出</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-overlay" id="monitorModal">
+      <div class="modal modal-lg">
+        <div class="modal-header">
+          <h2>🪟 新建监控窗口</h2>
+          <button class="btn-close" id="btnCloseMonitor">×</button>
+        </div>
+        <div class="modal-body">
+          <div class="settings-section">
+            <h3>预设模式</h3>
+            <div class="preset-buttons">
+              <button class="btn btn-outline btn-sm preset-btn" data-preset="diagnostic">⚡ 快速诊断 (1s间隔)</button>
+              <button class="btn btn-outline btn-sm preset-btn" data-preset="trend">📈 趋势观察 (10s间隔)</button>
+              <button class="btn btn-outline btn-sm preset-btn" data-preset="standard">📊 标准监控 (2s间隔)</button>
+              <button class="btn btn-outline btn-sm preset-btn" data-preset="custom">🔧 自定义</button>
+            </div>
+          </div>
+
+          <div class="settings-section">
+            <h3>窗口配置</h3>
+            <div class="setting-item">
+              <label>窗口标题</label>
+              <input type="text" id="monitorTitle" placeholder="留空使用默认标题" class="text-input">
+            </div>
+            <div class="setting-item">
+              <label>采样间隔 (秒)</label>
+              <input type="range" id="monitorInterval" min="1" max="30" step="1" value="2">
+              <span class="threshold-value" id="monitorIntervalValue">2秒</span>
+            </div>
+            <div class="setting-item">
+              <label>数据点数量</label>
+              <input type="range" id="monitorDataPoints" min="20" max="300" step="10" value="60">
+              <span class="threshold-value" id="monitorDataPointsValue">60</span>
+            </div>
+            <div class="setting-item">
+              <label>展示策略</label>
+              <select id="monitorStrategy">
+                <option value="diagnostic">诊断模式 - 每核心CPU，详细进程</option>
+                <option value="trend">趋势模式 - 聚合数据，长时趋势</option>
+                <option value="standard" selected>标准模式 - 均衡显示</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="monitor-preview" id="monitorPreview">
+            <span class="preview-label">预览</span>
+            <span class="preview-item">间隔: <strong id="previewInterval">2s</strong></span>
+            <span class="preview-item">数据点: <strong id="previewPoints">60</strong></span>
+            <span class="preview-item">模式: <strong id="previewStrategy">标准</strong></span>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" id="btnCancelMonitor">取消</button>
+          <button class="btn btn-primary" id="btnConfirmMonitor">创建窗口</button>
         </div>
       </div>
     </div>
